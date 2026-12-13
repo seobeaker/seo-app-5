@@ -129,6 +129,17 @@ CCBot and Applebot-Extended are already there, switched off. Set `"enabled": tru
 add a new entry) and restart the backend (`docker compose up -d --build`). A Settings page for this
 is planned for a later version.
 
+## Past checks and theme
+
+Every check is saved on your computer (SQLite in `data/app.db` in the app folder; Docker maps that folder
+in, so checks survive rebuilds). The clock icon in the left rail opens **Past checks**: search by URL or
+label, filter by verdict and date, pin, rename, delete, **Open** (shows the saved result exactly as it was,
+nothing is fetched) and **Re-run** (checks the page fresh and keeps the old result as its own entry).
+A check is about 0.1 to 1 MB compressed, because it keeps both versions of the HTML.
+
+The sun icon at the bottom of the rail switches light and dark, the same as the other Search Lab apps
+(it shares their saved setting).
+
 ## Chunks
 
 The Chunks tab splits the bot's Markdown (from the raw HTML, the same text as "What the bot reads")

@@ -5,6 +5,10 @@ services:
     env_file:
       - path: .env
         required: false   # optional: only needed to change the defaults in .env.example
+    environment:
+      DATABASE_PATH: /data/app.db   # past checks; kept in ./data on your Mac
+    volumes:
+      - ./data:/data
     shm_size: "1gb"       # Chromium needs more shared memory than Docker's 64 MB default
     restart: unless-stopped
 

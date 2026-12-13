@@ -158,3 +158,15 @@ describe("chunkLines", () => {
     expect(chunkLines("a [link text](http://x/y) b", 15)[0].ov.trim()).toBe("a link text");
   });
 });
+
+import { ago } from "../components/HistoryPage";
+
+describe("ago", () => {
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  it("says how long ago a check ran", () => {
+    expect(ago("2026-12-13T09:00:00Z", now)).toBe("today");
+    expect(ago("2026-12-12T09:00:00Z", now)).toBe("yesterday");
+    expect(ago("2026-12-01T09:00:00Z", now)).toBe("12 days ago");
+    expect(ago("2026-10-01T09:00:00Z", now)).toBe("2 months ago");
+  });
+});
