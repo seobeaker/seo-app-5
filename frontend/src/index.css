@@ -168,7 +168,12 @@ pre.code .ln.hit{background:var(--blue-soft)}
 .readtext{border:1px solid var(--line);border-radius:12px;padding:14px 0;max-height:520px;overflow:auto;background:var(--surface);font-size:15px;line-height:1.6}
 .readtext .rt{padding:1px 20px;border-left:3px solid transparent;white-space:pre-wrap;overflow-wrap:anywhere}
 .readtext .rt.menu{background:var(--warn-soft);border-left-color:var(--warn);color:var(--fg-2);font-size:13.5px}
-.readtext .rt.js{background:var(--violet-soft);border-left-color:var(--violet)}
+.readtext .rt.sw{text-decoration:underline dashed var(--fg-3);text-underline-offset:4px}
+.sw-key{text-decoration:underline dashed var(--fg-3);text-underline-offset:3px}
+.sw-key::before{display:none}
+.missed-list{max-height:320px;background:var(--violet-soft);border-color:transparent;padding:10px 0}
+.missed-list .mb{padding:6px 0;border-bottom:1px solid var(--line)}
+.missed-list .mb:last-child{border-bottom:0}
 .readtext .rt.h1{font-size:22px;font-weight:700;padding-top:6px}
 .readtext .rt.h2{font-size:18px;font-weight:600;padding-top:4px}
 .readtext .rt.h3{font-size:16px;font-weight:600}

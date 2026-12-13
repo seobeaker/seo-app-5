@@ -217,24 +217,51 @@ export function verdict(r: CheckResult): Verdict {
   return { light, title, detail, why: js === 0 && !notes.length ? "AI crawlers that skip JavaScript still get the full text." : why, notes };
 }
 
-export type BotLine = { text: string; kind: "main" | "menu" | "js"; heading: number; blank: boolean };
+export type BotLine = { text: string; kind: "main" | "menu"; swapped: boolean; heading: number; blank: boolean };
 
-/** Rendered full-page Markdown, one entry per line, tagged as main content, menus/footers or added by JavaScript. */
+/**
+ * The raw-HTML Markdown (exactly what a bot that skips JavaScript gets), one entry per line, tagged as
+ * main content or menus/footers. `swapped` marks lines that JavaScript replaces or removes, so people
+ * never see them but bots do.
+ */
 export function botReadLines(r: CheckResult): BotLine[] {
-  const md = r.markdown.rendered ?? r.markdown.raw;
+  const md = r.markdown.raw;
   if (!md) return [];
   const rows = mainLines(md.full, md.fit);
-  // diff.blocks lines come from the same rendered Markdown, in order; match them by text.
-  const added = new Map<string, number>();
-  if (r.markdown.rendered) for (const b of r.diff.blocks) for (const l of b.lines) if (l.added) added.set(l.text, (added.get(l.text) ?? 0) + 1);
+  // diff.removed lines are raw Markdown lines (cut to 1,000 characters); match them by text.
+  const gone = new Map<string, number>();
+  for (const x of r.diff.removed ?? []) gone.set(x.text, (gone.get(x.text) ?? 0) + 1);
   return rows.map(({ line, main }) => {
-    const n = added.get(line) ?? 0;
-    const js = n > 0;
-    if (js) added.set(line, n - 1);
+    const key = line.slice(0, 1000);
+    const n = gone.get(key) ?? 0;
+    if (n > 0) gone.set(key, n - 1);
     const h = /^(#{1,6})\s/.exec(line);
     const text = readable(line);
-    return { text, kind: js ? "js" : main ? "main" : "menu", heading: h ? h[1].length : 0, blank: !text.trim() };
+    return { text, kind: main ? "main" : "menu", swapped: n > 0, heading: h ? h[1].length : 0, blank: !text.trim() };
   });
+}
+
+export interface MissedBlock { lines: { text: string; heading: number }[]; words: number }
+
+/** Text that only appears after JavaScript runs, grouped into the blocks it sits in, as reading text. */
+export function botMisses(r: CheckResult): MissedBlock[] {
+  if (!r.diff.available) return [];
+  const out: MissedBlock[] = [];
+  for (const b of r.diff.blocks) {
+    let cur: MissedBlock | null = null;
+    for (const l of b.lines) {
+      const text = readable(l.text);
+      if (l.added && text.trim()) {
+        if (!cur) { cur = { lines: [], words: 0 }; out.push(cur); }
+        const h = /^(#{1,6})\s/.exec(l.text);
+        cur.lines.push({ text, heading: h ? h[1].length : 0 });
+        cur.words += l.new_words ?? l.words;
+      } else if (l.words) {
+        cur = null;
+      }
+    }
+  }
+  return out;
 }
 
 /** Markdown line as plain reading text: link targets, image links, heading marks and emphasis removed. */
