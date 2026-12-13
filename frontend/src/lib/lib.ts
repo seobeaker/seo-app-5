@@ -133,17 +133,23 @@ function labelFor(lines: string[], before: boolean, after: boolean): string {
  * content; any other line with words is boilerplate. Lines with no words (rules, code fences, empty
  * links) follow the line before them. Labels are a best guess from position and link density.
  */
-export function splitBoilerplate(full: string, fit: string): MdSegment[] {
+/** For each line of `full`: is it main content (true) or boilerplate (false)? See splitBoilerplate. */
+export function mainLines(full: string, fit: string): { line: string; w: number; main: boolean }[] {
   const fitText = ` ${mdWords(fit).join(" ")} `;
   const rows = full.split("\n").map((line) => {
     const w = mdWords(line);
-    return { line, w: w.length, main: w.length ? fitText.includes(` ${w.join(" ")} `) : null };
+    return { line, w: w.length, main: w.length ? fitText.includes(` ${w.join(" ")} `) : null as boolean | null };
   });
   // Lines with no words take the kind of the previous line (or the next, at the start).
   let prev: boolean | null = null;
   for (const r of rows) { if (r.main === null) r.main = prev; else prev = r.main; }
   let next: boolean | null = null;
   for (let i = rows.length - 1; i >= 0; i--) { if (rows[i].main === null) rows[i].main = next ?? true; else next = rows[i].main; }
+  return rows as { line: string; w: number; main: boolean }[];
+}
+
+export function splitBoilerplate(full: string, fit: string): MdSegment[] {
+  const rows = mainLines(full, fit);
 
   // Main content stays one run; boilerplate is split at blank lines so each block gets its own label.
   const segs: MdSegment[] = [];
@@ -168,4 +174,79 @@ export function splitBoilerplate(full: string, fit: string): MdSegment[] {
     if (s.kind === "boiler") s.label = labelFor(s.lines, firstMain === -1 || i < firstMain, firstMain !== -1 && i > lastMain);
   });
   return kept;
+}
+
+// ---------------------------------------------------------------- verdict and "what the bot reads"
+
+export type Light = "good" | "check" | "problem";
+
+/** Thresholds for the share of a page's words that only appear after JavaScript. */
+export const JS_CHECK = 5;    // 5% or more: check
+export const JS_PROBLEM = 20; // 20% or more: problem
+
+export interface Verdict { light: Light; title: string; detail: string; why: string; notes: string[] }
+
+export function verdict(r: CheckResult): Verdict {
+  const d = r.diff;
+  const notes: string[] = [];
+  const blocked = r.robots.bots.filter((b) => b.verdict === "blocked").map((b) => b.name);
+  const unknown = r.robots.bots.some((b) => b.verdict === "unknown");
+  if (r.raw.blocked) notes.push(`The site refused our plain request (${r.raw.blocked}). AI bots will very likely be refused too.`);
+  if (r.facts.index?.noindex) notes.push("The page is set to noindex, so search engines are told not to index it.");
+  if (blocked.length) notes.push(`robots.txt blocks ${listNames(blocked)}, so ${blocked.length > 1 ? "those bots" : "that bot"} won't read the page at all.`);
+  if (unknown) notes.push("robots.txt couldn't be read, so it's unknown whether AI bots are allowed in.");
+  const jsSchema = topSchema(r.schema.items).filter((i) => i.found === "js_only").map((i) => i.type);
+  if (jsSchema.length) notes.push(`Structured data (${listNames([...new Set(jsSchema)])}) only appears after JavaScript.`);
+
+  const why = "ChatGPT, Claude and Perplexity crawlers read the page without running JavaScript, so text that needs JavaScript can't be used or quoted in their answers.";
+  if (d.pct_js_only == null) {
+    return { light: r.raw.blocked ? "problem" : "check", why,
+      title: r.raw.blocked ? "AI bots are probably blocked from this page" : `AI bots get ${d.words_raw.toLocaleString()} words from this page`,
+      detail: "The browser version couldn't be loaded, so we can't say how much text needs JavaScript.", notes };
+  }
+  const pct = d.pct_js_only;
+  const readable = Math.round(100 - pct);
+  const js = d.words_js_only ?? 0;
+  let light: Light = pct >= JS_PROBLEM ? "problem" : pct >= JS_CHECK ? "check" : "good";
+  if (r.raw.blocked || r.facts.index?.noindex) light = "problem";
+  else if (light === "good" && (blocked.length || unknown || jsSchema.length)) light = "check";
+  const title = js === 0 ? "AI bots can read all of this page's text" : `AI bots can read ${readable}% of this page`;
+  const detail = js === 0
+    ? "Everything a person sees is already in the page's HTML."
+    : `${Math.round(pct)}% (${js.toLocaleString()} word${js === 1 ? "" : "s"}) only shows up after JavaScript runs, so bots miss it.`;
+  return { light, title, detail, why: js === 0 && !notes.length ? "AI crawlers that skip JavaScript still get the full text." : why, notes };
+}
+
+export type BotLine = { text: string; kind: "main" | "menu" | "js"; heading: number; blank: boolean };
+
+/** Rendered full-page Markdown, one entry per line, tagged as main content, menus/footers or added by JavaScript. */
+export function botReadLines(r: CheckResult): BotLine[] {
+  const md = r.markdown.rendered ?? r.markdown.raw;
+  if (!md) return [];
+  const rows = mainLines(md.full, md.fit);
+  // diff.blocks lines come from the same rendered Markdown, in order; match them by text.
+  const added = new Map<string, number>();
+  if (r.markdown.rendered) for (const b of r.diff.blocks) for (const l of b.lines) if (l.added) added.set(l.text, (added.get(l.text) ?? 0) + 1);
+  return rows.map(({ line, main }) => {
+    const n = added.get(line) ?? 0;
+    const js = n > 0;
+    if (js) added.set(line, n - 1);
+    const h = /^(#{1,6})\s/.exec(line);
+    const text = readable(line);
+    return { text, kind: js ? "js" : main ? "main" : "menu", heading: h ? h[1].length : 0, blank: !text.trim() };
+  });
+}
+
+/** Markdown line as plain reading text: link targets, image links, heading marks and emphasis removed. */
+export function readable(line: string): string {
+  if (/^\s*(```|~~~)/.test(line)) return ""; // code fence markers
+  return line
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1 ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1 ")
+    .replace(/ {2,}/g, " ")
+    .replace(/ ([.,;:!?])/g, "$1")
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/^\s*[-*+]\s+/, "• ")
+    .replace(/\s+$/g, "");
 }

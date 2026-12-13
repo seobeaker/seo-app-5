@@ -7,8 +7,15 @@ browser, and shows the difference. No API keys, nothing saved.
 
 ![Screenshot](docs/screenshot.png)
 
-- **Summary:** the share of the page's words that only appear after JavaScript runs, plus tiles for
-  status and redirects, AI bots allowed, index signals, headings in the raw HTML, schema types and size.
+- **Verdict:** a traffic light and one plain sentence, for example "AI bots can read 94% of this page.
+  6% (278 words) only shows up after JavaScript runs, so bots miss it." Green is under 5% of the text
+  needing JavaScript, amber 5% to 19%, red 20% or more. A blocked crawler, noindex, AI bots blocked in
+  robots.txt or structured data that needs JavaScript are listed under it and can raise the colour.
+- **What the bot reads:** the page as plain text, the way an AI bot stores it. Text a bot can't see
+  (added by JavaScript) is purple, menus and footers are amber, the main content is unmarked.
+- **The numbers:** the share of the page's words that only appear after JavaScript, words that
+  JavaScript swaps out (with examples), and tiles for status, AI bots allowed, index signals,
+  headings, schema types and size.
 - **Raw HTML:** what a plain HTTP request gets (scripts and styles can be folded).
 - **Rendered HTML:** the DOM after Chromium ran the page's JavaScript, with new lines marked `+`.
 - **Markdown:** the whole page converted to Markdown (from rendered or raw HTML), with boilerplate
