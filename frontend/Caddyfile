@@ -1,0 +1,16 @@
+# Local / default: plain HTTP on :80 inside the container (mapped to localhost:8084).
+:80 {
+	encode gzip zstd
+	handle /api/* {
+		reverse_proxy backend:8004 {
+			transport http {
+				read_timeout 180s
+			}
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
