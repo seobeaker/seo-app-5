@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from . import analysis, robots
+from . import analysis, chunking, robots
 from .config import get_settings, load_bots
 from .fetch_raw import detect_block, fetch_raw
 
@@ -133,6 +133,15 @@ async def run_check(url: str, render_fn=None, raw_fn=None, robots_fn=None) -> di
 
     diff = analysis.diff_markdown(md_raw["full"] if md_raw else "", md_ren["full"] if md_ren else None)
 
+    chunks = None
+    if md_raw and md_raw.get("full"):
+        t0 = time.perf_counter()
+        try:
+            chunks = await asyncio.to_thread(chunking.chunk_page, md_raw["full"])
+            steps["chunks"] = _step(True, round(time.perf_counter() - t0, 2))
+        except Exception as e:
+            steps["chunks"] = _step(False, error=f"Chunking failed: {type(e).__name__}: {e}")
+
     raw_html, raw_cut = _cap(raw["html"], s.max_html_bytes)
     ren_html, ren_cut = _cap(ren["html"] if ren["ok"] else None, s.max_html_bytes)
 
@@ -172,6 +181,7 @@ async def run_check(url: str, render_fn=None, raw_fn=None, robots_fn=None) -> di
         },
         "markdown": {"raw": md_raw, "rendered": md_ren},
         "diff": diff,
+        "chunks": chunks,
         "facts": facts,
         "schema": schema,
         "robots": access,

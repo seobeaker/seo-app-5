@@ -18,6 +18,6 @@ partial (raw HTML, page facts, raw schema and robots.txt still shown), error.
 
 ## Later
 
-- **v2: Chunks.** Markdown split by headings with token counts per chunk.
+- **Chunks (done):** three example views (headings, tokens, meaning) of the raw-HTML Markdown, with warnings and a cross-check. See the README.
 - **Settings page** to switch bots on and off and add new ones (writes `bots.json`).
 - Question matching, saved history, several URLs or a sitemap, export: not planned for v1.

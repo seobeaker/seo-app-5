@@ -59,6 +59,8 @@ async def test_full_result():
     r = await run_check("https://example.com/js", render_fn=render_ok(RENDERED), raw_fn=raw_ok(), robots_fn=robots_ok)
     assert r["state"] == "ok"
     assert r["diff"]["words_js_only"] > 0 and 0 < r["diff"]["pct_js_only"] < 100
+    assert r["chunks"]["methods"]["structure"]["ok"] and r["chunks"]["methods"]["tokens"]["ok"]
+    assert r["chunks"]["methods"]["semantic"]["ok"] is False and r["steps"]["chunks"]["ok"]
     heads = {h["text"]: h["in_raw"] for h in r["facts"]["headings"]}
     assert heads["Kids dentist in Richmond"] and not heads["Frequently asked questions"]
     found = {(i["format"], i["type"]): i["found"] for i in r["schema"]["items"]}
