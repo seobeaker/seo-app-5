@@ -96,3 +96,76 @@ export function download(name: string, text: string, type = "text/markdown") {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// ---------------------------------------------------------------- Markdown boilerplate
+
+export interface MdSegment {
+  kind: "main" | "boiler";
+  /** Best-guess label for a boilerplate segment (from its position and link density). */
+  label?: string;
+  lines: string[];
+  words: number;
+}
+
+/** Lower-case words of a Markdown line, with link targets and URLs dropped. */
+export function mdWords(s: string): string[] {
+  // Links become their text with spaces around it, so "[Learn](/l)[About](/a)" is two words.
+  const t = s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, " $1 ").replace(/https?:\/\/\S+/g, " ").toLowerCase();
+  return t.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? [];
+}
+
+const COOKIE = /\b(cookie|cookies|consent|gdpr|privacy preferences)\b/i;
+
+function labelFor(lines: string[], before: boolean, after: boolean): string {
+  const text = lines.join("\n");
+  if (COOKIE.test(text)) return "Cookie notice";
+  const linkChars = (text.match(/\[[^\]]*\]\([^)]*\)/g) ?? []).reduce((n, l) => n + l.replace(/\]\([^)]*\)$/, "").length, 0);
+  const visible = text.replace(/\]\([^)]*\)/g, "]").length || 1;
+  const linky = linkChars / visible > 0.5;
+  if (before) return linky ? "Header and navigation" : "Header";
+  if (after) return linky ? "Footer links" : "Footer";
+  return linky ? "Links (menu, related or sidebar)" : "Boilerplate";
+}
+
+/**
+ * Splits the full-page Markdown into main-content and boilerplate segments, using Crawl4AI's filtered
+ * ("fit") Markdown as the reference: a line whose words appear, in order, in the fit Markdown is main
+ * content; any other line with words is boilerplate. Lines with no words (rules, code fences, empty
+ * links) follow the line before them. Labels are a best guess from position and link density.
+ */
+export function splitBoilerplate(full: string, fit: string): MdSegment[] {
+  const fitText = ` ${mdWords(fit).join(" ")} `;
+  const rows = full.split("\n").map((line) => {
+    const w = mdWords(line);
+    return { line, w: w.length, main: w.length ? fitText.includes(` ${w.join(" ")} `) : null };
+  });
+  // Lines with no words take the kind of the previous line (or the next, at the start).
+  let prev: boolean | null = null;
+  for (const r of rows) { if (r.main === null) r.main = prev; else prev = r.main; }
+  let next: boolean | null = null;
+  for (let i = rows.length - 1; i >= 0; i--) { if (rows[i].main === null) rows[i].main = next ?? true; else next = rows[i].main; }
+
+  // Main content stays one run; boilerplate is split at blank lines so each block gets its own label.
+  const segs: MdSegment[] = [];
+  let gap = false;
+  for (const r of rows) {
+    if (!r.line.trim()) { gap = true; segs[segs.length - 1]?.lines.push(r.line); continue; }
+    const kind = r.main ? "main" : "boiler";
+    const last = segs[segs.length - 1];
+    if (last && last.kind === kind && !(kind === "boiler" && gap)) { last.lines.push(r.line); last.words += r.w; }
+    else segs.push({ kind, lines: [r.line], words: r.w });
+    gap = false;
+  }
+  // Trim blank lines at segment edges into the gap between segments.
+  for (const s of segs) {
+    while (s.lines.length && !s.lines[0].trim()) s.lines.shift();
+    while (s.lines.length && !s.lines[s.lines.length - 1].trim()) s.lines.pop();
+  }
+  const kept = segs.filter((s) => s.lines.length);
+  const firstMain = kept.findIndex((s) => s.kind === "main");
+  const lastMain = kept.length - 1 - [...kept].reverse().findIndex((s) => s.kind === "main");
+  kept.forEach((s, i) => {
+    if (s.kind === "boiler") s.label = labelFor(s.lines, firstMain === -1 || i < firstMain, firstMain !== -1 && i > lastMain);
+  });
+  return kept;
+}

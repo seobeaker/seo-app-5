@@ -11,8 +11,11 @@ browser, and shows the difference. No API keys, nothing saved.
   status and redirects, AI bots allowed, index signals, headings in the raw HTML, schema types and size.
 - **Raw HTML:** what a plain HTTP request gets (scripts and styles can be folded).
 - **Rendered HTML:** the DOM after Chromium ran the page's JavaScript, with new lines marked `+`.
-- **Markdown:** full page or main content only (Crawl4AI's boilerplate filter), from rendered or raw HTML.
-  Copy or download as `.md`.
+- **Markdown:** the whole page converted to Markdown (from rendered or raw HTML), with boilerplate
+  blocks highlighted and labelled (header and navigation, menus and related links, cookie notice,
+  footer) and the boilerplate share of words. Boilerplate is what Crawl4AI's content filter drops;
+  tick **Hide boilerplate** to see only the main content a RAG retriever would likely keep. Copy or
+  download as `.md`.
 - **Diff:** text that only exists after JavaScript is highlighted, inline or side by side, and text that
   disappears after rendering is listed too.
 - **Page facts:** redirect chain, key headers, title, meta description, canonical, meta robots,
