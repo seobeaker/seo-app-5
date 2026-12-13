@@ -11,8 +11,11 @@ browser, and shows the difference. No API keys, nothing saved.
   6% (278 words) only shows up after JavaScript runs, so bots miss it." Green is under 5% of the text
   needing JavaScript, amber 5% to 19%, red 20% or more. A blocked crawler, noindex, AI bots blocked in
   robots.txt or structured data that needs JavaScript are listed under it and can raise the colour.
-- **What the bot reads:** the page as plain text, the way an AI bot stores it. Text a bot can't see
-  (added by JavaScript) is purple, menus and footers are amber, the main content is unmarked.
+- **What the bot reads:** exactly what an AI bot gets: the raw HTML (no JavaScript) turned into text,
+  with menus and footers in amber (tick **Hide menus and footers** to drop them). Lines that JavaScript
+  replaces for people, so only bots see them, are underlined. Under it, **Bots miss this** lists the
+  text that only appears after JavaScript runs, with its word count. If the browser load fails, the
+  card still shows what the bot gets.
 - **The numbers:** the share of the page's words that only appear after JavaScript, words that
   JavaScript swaps out (with examples), and tiles for status, AI bots allowed, index signals,
   headings, schema types and size.

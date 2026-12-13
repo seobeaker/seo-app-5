@@ -99,3 +99,39 @@ it("turns Markdown into reading text", () => {
   expect(readable("[Learn](/l)[About](/a)")).toBe("Learn About");
   expect(readable("See [more](/m).")).toBe("See more.");
 });
+
+import { botMisses, botReadLines } from "./lib";
+
+describe("what the bot reads", () => {
+  const r = {
+    markdown: {
+      raw: { full: "[Home](/) [About](/a)\n\n# Payroll\n\nLoading prices, please wait.\n\nTrusted by many.", fit: "# Payroll\n\nLoading prices, please wait.\n\nTrusted by many." },
+      rendered: null,
+    },
+    diff: {
+      available: true,
+      removed: [{ text: "Loading prices, please wait.", words: 4 }],
+      blocks: [
+        { lines: [{ text: "# Payroll", added: false, words: 1 }] },
+        { lines: [{ text: "## Pricing", added: true, words: 1, new_words: 1 }, { text: "From [$9](/p) a month.", added: true, words: 4, new_words: 4 }] },
+      ],
+    },
+  } as unknown as CheckResult;
+  it("uses the raw Markdown, with menus and swapped-out lines marked", () => {
+    const lines = botReadLines(r).filter((l) => !l.blank);
+    expect(lines.map((l) => [l.text, l.kind, l.swapped])).toEqual([
+      ["Home About", "menu", false],
+      ["Payroll", "main", false],
+      ["Loading prices, please wait.", "main", true],
+      ["Trusted by many.", "main", false],
+    ]);
+  });
+  it("lists what bots miss as reading text", () => {
+    expect(botMisses(r)).toEqual([{ lines: [{ text: "Pricing", heading: 2 }, { text: "From $9 a month.", heading: 0 }], words: 5 }]);
+  });
+  it("still works without a browser render", () => {
+    const noRender = { ...r, diff: { ...r.diff, available: false, removed: [], blocks: [] } } as unknown as CheckResult;
+    expect(botReadLines(noRender).filter((l) => !l.blank)).toHaveLength(4);
+    expect(botMisses(noRender)).toEqual([]);
+  });
+});
