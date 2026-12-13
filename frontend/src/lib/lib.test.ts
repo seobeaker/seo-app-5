@@ -66,3 +66,36 @@ import { mdWords } from "./lib";
 it("counts adjacent links as separate words", () => {
   expect(mdWords("[Learn](/l)[About](https://x.com/a) Start typing")).toEqual(["learn", "about", "start", "typing"]);
 });
+
+import { readable, verdict } from "./lib";
+import type { CheckResult } from "../types";
+
+function fake(pct: number | null, js: number, extra: Partial<CheckResult> = {}): CheckResult {
+  return {
+    diff: { available: pct != null, words_raw: 100, words_rendered: 100, words_js_only: js, pct_js_only: pct, blocks: [], removed: [] },
+    robots: { bots: [{ name: "GPTBot", verdict: "allowed" }] },
+    raw: { blocked: null }, facts: { index: { noindex: false } }, schema: { items: [] }, ...extra,
+  } as unknown as CheckResult;
+}
+
+describe("verdict", () => {
+  it("uses the 5% and 20% thresholds", () => {
+    expect(verdict(fake(2, 2)).light).toBe("good");
+    expect(verdict(fake(6, 278)).light).toBe("check");
+    expect(verdict(fake(6, 278)).title).toBe("AI bots can read 94% of this page");
+    expect(verdict(fake(6, 278)).detail).toContain("6% (278 words)");
+    expect(verdict(fake(25, 25)).light).toBe("problem");
+  });
+  it("flags blocked bots even when all text is readable", () => {
+    const r = fake(0, 0, { robots: { bots: [{ name: "GPTBot", verdict: "blocked" }] } } as unknown as Partial<CheckResult>);
+    expect(verdict(r).light).toBe("check");
+    expect(verdict(r).notes.join(" ")).toContain("GPTBot");
+  });
+});
+
+it("turns Markdown into reading text", () => {
+  expect(readable("## [Prices](/p) and **bulk** billing")).toBe("Prices and bulk billing");
+  expect(readable("- Check-ups")).toBe("• Check-ups");
+  expect(readable("[Learn](/l)[About](/a)")).toBe("Learn About");
+  expect(readable("See [more](/m).")).toBe("See more.");
+});

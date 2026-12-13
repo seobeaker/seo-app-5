@@ -3,6 +3,7 @@ import { api } from "../api";
 import { botSummary, listNames, pathOf, secs, topSchema, validUrl } from "../lib/lib";
 import type { CheckResult, Health } from "../types";
 import { Ban, Check, Clock, Play, Warn } from "./Icons";
+import { BotReadsCard, VerdictCard } from "./Overview";
 import Results from "./Results";
 
 const STEPS = [
@@ -133,12 +134,19 @@ function Summary({ r }: { r: CheckResult }) {
             <>
               <div className="big" style={pct < 5 ? { color: "var(--good)" } : undefined}>{Math.round(pct)}%</div>
               <h2>of this page's text only appears after JavaScript runs</h2>
-              <p>An AI crawler reading the raw HTML sees {rawWords.toLocaleString()} of {d.words_rendered!.toLocaleString()} words.
-                {(d.words_removed ?? 0) > 0 && ` ${d.words_removed!.toLocaleString()} word${d.words_removed === 1 ? "" : "s"} in the raw HTML ${d.words_removed === 1 ? "is" : "are"} replaced or removed by JavaScript (see the Diff tab).`}</p>
+              <p>A browser shows {d.words_rendered!.toLocaleString()} words once JavaScript has run. An AI crawler that reads only the raw HTML gets {rawWords.toLocaleString()} of them
+                {(d.words_js_only ?? 0) > 0 ? `, and misses the ${d.words_js_only!.toLocaleString()} that JavaScript adds.` : ", which is all of them."}</p>
+              {(d.words_removed ?? 0) > 0 && (
+                <p className="hint" style={{ margin: "6px 0 0" }}>
+                  The raw HTML also has {d.words_removed!.toLocaleString()} word{d.words_removed === 1 ? "" : "s"} that the browser version doesn't, because JavaScript swaps {d.words_removed === 1 ? "it" : "them"} out
+                  {removedSamples(d).length > 0 && <>, for example {removedSamples(d).map((x, i) => <span key={i}>{i > 0 && ", "}<q>{x}</q></span>)}</>}.
+                  {" "}Crawlers that skip JavaScript still read {d.words_removed === 1 ? "it" : "them"}. See the Diff tab.
+                </p>
+              )}
               <div className="bar"><i style={{ width: `${100 - pct}%`, background: "var(--blue)" }} /><i style={{ width: `${pct}%`, background: "var(--violet)" }} /></div>
               <div className="legend">
-                <span style={{ ["--c" as string]: "var(--blue)" }}>In raw HTML · {rawWords.toLocaleString()} words</span>
-                <span style={{ ["--c" as string]: "var(--violet)" }}>Only after JS · {(d.words_js_only ?? 0).toLocaleString()} words</span>
+                <span style={{ ["--c" as string]: "var(--blue)" }}>What a bot gets · {rawWords.toLocaleString()} words</span>
+                <span style={{ ["--c" as string]: "var(--violet)" }}>Only a person sees (added by JavaScript) · {(d.words_js_only ?? 0).toLocaleString()} words</span>
               </div>
             </>
           ) : (
@@ -164,24 +172,33 @@ function Summary({ r }: { r: CheckResult }) {
           <div className="tile"><div className="k">Index signals</div>
             <div className="v">{idx?.summary ?? "–"} {idx?.noindex && <span className="tag bad">noindex</span>}</div>
             <div className="s">{idx?.nosnippet ? "nosnippet is set" : "No nosnippet"}{nos ? `. ${nos} element${nos > 1 ? "s" : ""} with data-nosnippet` : ""}</div></div>
-          <div className="tile"><div className="k">Headings in raw HTML</div>
+          <div className="tile"><div className="k">Headings a bot gets</div>
             <div className="v">{r.facts.rendered ? `${inRaw} of ${heads.length}` : heads.length}</div>
-            <div className="s">{!r.facts.rendered ? "Rendered headings not available" : heads.length === 0 ? "No headings found" : inRaw === heads.length ? "All headings are in the raw HTML" : `${heads.length - inRaw} added by JavaScript`}</div></div>
+            <div className="s">{!r.facts.rendered ? "Rendered headings not available" : heads.length === 0 ? "No headings found" : inRaw === heads.length ? "Bots get every heading" : `${heads.length - inRaw} added by JavaScript, bots miss ${heads.length - inRaw === 1 ? "it" : "them"}`}</div></div>
           <div className="tile"><div className="k">Schema types</div>
             <div className="v">{top.length} {jsTypes.length > 0 && <span className="tag js">{jsTypes.length} only after JS</span>}</div>
-            <div className="s">{top.length === 0 ? "No structured data found" : jsTypes.length ? `${listNames([...new Set(jsTypes.map((t) => t.type))])} need${jsTypes.length > 1 ? "" : "s"} JS` : "All in the raw HTML"}</div></div>
+            <div className="s">{top.length === 0 ? "No structured data found" : jsTypes.length ? `${listNames([...new Set(jsTypes.map((t) => t.type))])} need${jsTypes.length > 1 ? "" : "s"} JavaScript` : "All visible to bots"}</div></div>
           <div className="tile"><div className="k">Size</div>
             <div className="v">{kbs(r.raw.bytes)} → {r.rendered.bytes ? kbs(r.rendered.bytes) : "–"}</div>
-            <div className="s">Raw vs rendered HTML</div></div>
+            <div className="s">What a bot gets → what a person sees</div></div>
         </div>
       </div>
       <div className="metaline">
         <span>Checked {new Date(r.checked_at).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-        <span>Raw fetch {secs(r.raw.elapsed)} · Render {secs(r.rendered.elapsed)}{r.rendered.attempts > 1 ? " (2 tries)" : ""}</span>
+        <span>Bot fetch {secs(r.raw.elapsed)} · Browser load {secs(r.rendered.elapsed)}{r.rendered.attempts > 1 ? " (2 tries)" : ""}</span>
         <span className="mono" style={{ fontFamily: "inherit" }}>{r.final_url !== r.url ? `Final URL ${r.final_url}` : ""}</span>
       </div>
     </section>
   );
+}
+
+/** Up to three short examples of raw-HTML text that is gone after rendering. */
+function removedSamples(d: CheckResult["diff"]): string[] {
+  return d.removed.slice(0, 3).map((x) => {
+    const t = x.text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#>*_`|]+/g, " ").replace(/\s+/g, " ").trim();
+    const c = t.replace(/[.,;:!?…]+$/, "");
+    return c.length > 60 ? `${c.slice(0, 57)}…` : c;
+  }).filter(Boolean);
 }
 
 const kbs = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
@@ -258,6 +275,8 @@ export default function CheckPage({ health }: { health: Health | null }) {
       {res && !running && (
         <>
           {res.state !== "ok" && <Problem r={res} onTab={openTab} onRetry={() => void run(res.url)} />}
+          <VerdictCard r={res} />
+          <BotReadsCard r={res} />
           <Summary r={res} />
           <section className="card" ref={resRef}>
             <Results r={res} tab={tab} setTab={setTab} />

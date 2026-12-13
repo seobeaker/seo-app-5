@@ -138,3 +138,16 @@ async def test_real_browser_against_local_site():
         assert r["state"] == "ok" and r["diff"]["pct_js_only"] == 0
     finally:
         srv.shutdown()
+
+
+@pytest.mark.skipif(not os.getenv("RUN_BROWSER_TESTS"), reason="set RUN_BROWSER_TESTS=1 to render in a real browser")
+async def test_real_browser_swapped_text_is_reported_as_removed():
+    srv = server.start()
+    try:
+        r = await run_check(f"http://localhost:{srv.server_port}/swap")
+        d = r["diff"]
+        assert d["words_removed"] == 6  # "Loading our latest prices, please wait."
+        assert d["removed"][0]["text"].startswith("Loading our latest prices")
+        assert d["words_js_only"] > 0
+    finally:
+        srv.shutdown()
