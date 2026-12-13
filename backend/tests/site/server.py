@@ -50,6 +50,13 @@ setTimeout(function(){
 }, 300);
 </script></body></html>"""
 
+SWAP = """<!DOCTYPE html><html lang="en"><head><title>Payroll software</title></head><body>
+<main><h1>Payroll software for small business</h1><p>Pay your team on time, every time, with automatic tax and super.</p>
+<div id="price"><p>Loading our latest prices, please wait.</p></div>
+<p>Trusted by thousands of Australian businesses.</p></main>
+<script>setTimeout(function(){document.getElementById('price').innerHTML='<h2>Pricing</h2><p>Plans start at nine dollars per employee per month, billed monthly.</p>';},200);</script>
+</body></html>"""
+
 CHALLENGE = """<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>
 <div id="challenge-platform">Checking your browser before accessing the site.</div></body></html>"""
 
@@ -78,6 +85,8 @@ class H(BaseHTTPRequestHandler):
             self.send_response(301); self.send_header("Location", "/js"); self.end_headers(); return
         if p == "/js":
             return self._send(200, JS)
+        if p == "/swap":
+            return self._send(200, SWAP)
         if p == "/blocked":
             return self._send(403, CHALLENGE, headers={"cf-mitigated": "challenge"})
         if p == "/slow":

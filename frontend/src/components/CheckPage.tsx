@@ -133,8 +133,15 @@ function Summary({ r }: { r: CheckResult }) {
             <>
               <div className="big" style={pct < 5 ? { color: "var(--good)" } : undefined}>{Math.round(pct)}%</div>
               <h2>of this page's text only appears after JavaScript runs</h2>
-              <p>An AI crawler reading the raw HTML sees {rawWords.toLocaleString()} of {d.words_rendered!.toLocaleString()} words.
-                {(d.words_removed ?? 0) > 0 && ` ${d.words_removed!.toLocaleString()} word${d.words_removed === 1 ? "" : "s"} in the raw HTML ${d.words_removed === 1 ? "is" : "are"} replaced or removed by JavaScript (see the Diff tab).`}</p>
+              <p>A browser shows {d.words_rendered!.toLocaleString()} words once JavaScript has run. An AI crawler that reads only the raw HTML gets {rawWords.toLocaleString()} of them
+                {(d.words_js_only ?? 0) > 0 ? `, and misses the ${d.words_js_only!.toLocaleString()} that JavaScript adds.` : ", which is all of them."}</p>
+              {(d.words_removed ?? 0) > 0 && (
+                <p className="hint" style={{ margin: "6px 0 0" }}>
+                  The raw HTML also has {d.words_removed!.toLocaleString()} word{d.words_removed === 1 ? "" : "s"} that the browser version doesn't, because JavaScript swaps {d.words_removed === 1 ? "it" : "them"} out
+                  {removedSamples(d).length > 0 && <>, for example {removedSamples(d).map((x, i) => <span key={i}>{i > 0 && ", "}<q>{x}</q></span>)}</>}.
+                  {" "}Crawlers that skip JavaScript still read {d.words_removed === 1 ? "it" : "them"}. See the Diff tab.
+                </p>
+              )}
               <div className="bar"><i style={{ width: `${100 - pct}%`, background: "var(--blue)" }} /><i style={{ width: `${pct}%`, background: "var(--violet)" }} /></div>
               <div className="legend">
                 <span style={{ ["--c" as string]: "var(--blue)" }}>In raw HTML · {rawWords.toLocaleString()} words</span>
@@ -182,6 +189,15 @@ function Summary({ r }: { r: CheckResult }) {
       </div>
     </section>
   );
+}
+
+/** Up to three short examples of raw-HTML text that is gone after rendering. */
+function removedSamples(d: CheckResult["diff"]): string[] {
+  return d.removed.slice(0, 3).map((x) => {
+    const t = x.text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#>*_`|]+/g, " ").replace(/\s+/g, " ").trim();
+    const c = t.replace(/[.,;:!?…]+$/, "");
+    return c.length > 60 ? `${c.slice(0, 57)}…` : c;
+  }).filter(Boolean);
 }
 
 const kbs = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
