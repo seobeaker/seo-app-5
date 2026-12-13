@@ -120,7 +120,7 @@ function DiffPane({ r }: { r: CheckResult }) {
         <div>{d.words_js_only
           ? <><b>{d.words_js_only.toLocaleString()} words{heads ? ` and ${heads} heading${heads > 1 ? "s" : ""}` : ""} only exist after JavaScript.</b> Highlighted lines are in the rendered page but not in the raw HTML.</>
           : <><b>No text is added by JavaScript.</b> Everything in the rendered page is already in the raw HTML.</>}
-          {d.removed.length > 0 && ` ${d.words_removed?.toLocaleString()} words in the raw HTML are not in the rendered page (listed at the bottom).`}</div></div>
+          {(d.words_removed ?? 0) > 0 && ` ${d.words_removed!.toLocaleString()} word${d.words_removed === 1 ? " is" : "s are"} in the raw HTML but not in the rendered page, so JavaScript replaced or removed ${d.words_removed === 1 ? "it" : "them"} (lines listed at the bottom).`}</div></div>
       <div className="ptool">
         <div className="seg"><button className={!side ? "on" : ""} onClick={() => setSide(false)}>Inline</button><button className={side ? "on" : ""} onClick={() => setSide(true)}>Side by side</button></div>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} style={{ accentColor: "var(--violet)" }} /> Only show JS-added content</label>
@@ -135,8 +135,10 @@ function DiffPane({ r }: { r: CheckResult }) {
         </div>
       )}
       {d.removed.length > 0 && (
-        <details className="json"><summary>In the raw HTML but not after rendering ({d.removed.length})</summary>
-          <div className="md" style={{ border: 0, borderRadius: 0 }}>{d.removed.map((x, i) => <div key={i} className="b boil">{x.text}</div>)}</div></details>
+        <details className="json"><summary>In the raw HTML but not after rendering: {d.words_removed?.toLocaleString()} words on {d.removed.length} line{d.removed.length > 1 ? "s" : ""}</summary>
+          <div className="md" style={{ border: 0, borderRadius: 0 }}>{d.removed.map((x, i) => (
+            <div key={i} className="b boil">{x.text}<span className="tag" style={{ marginLeft: 8, fontFamily: "DM Sans" }}>{x.line_words && x.line_words !== x.words ? `${x.words} of ${x.line_words} words gone` : `${x.words} word${x.words > 1 ? "s" : ""} gone`}</span></div>
+          ))}</div></details>
       )}
     </>
   );

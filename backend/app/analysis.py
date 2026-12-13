@@ -1,6 +1,7 @@
 """Everything computed from the HTML: page facts, headings, schema, and the raw vs rendered text diff."""
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from collections import Counter
@@ -272,50 +273,87 @@ def words(s: str) -> list[str]:
     return re.findall(r"[^\W_]+(?:['’][^\W_]+)*", text_of(s).lower())
 
 
-def diff_markdown(raw_md: str, ren_md: str | None) -> dict:
-    """Mark each rendered Markdown line as in-raw or only-after-JS, and count words over the whole page.
+def _tokens(md: str) -> tuple[list[str], list[int], list[str]]:
+    """Words of a Markdown text, the line index of each word, and the lines themselves."""
+    lines = md.splitlines()
+    toks, where = [], []
+    for n, line in enumerate(lines):
+        for w in words(line):
+            toks.append(w)
+            where.append(n)
+    return toks, where, lines
 
-    A rendered line counts as present in the raw HTML when its normalised text appears anywhere in the
-    raw Markdown's normalised text, so re-wrapped or re-grouped text is not flagged as new.
+
+def _occurs(run: list[str], text: str) -> bool:
+    return (" " + " ".join(run) + " ") in text
+
+
+def diff_markdown(raw_md: str, ren_md: str | None) -> dict:
+    """Word-level diff of the raw and rendered page text, counted over the whole page.
+
+    Both versions are turned into full-page Markdown and split into words. The two word lists are
+    aligned in order (difflib), so only the words that really differ are counted: one changed word in
+    a long navigation block no longer counts the whole block. A run of words that is new in the
+    rendered page but appears elsewhere in the raw text was moved, not added, and the same goes the
+    other way for removed words.
     """
-    raw_words = words(raw_md)
-    raw_norm = " " + " ".join(raw_words) + " "
+    raw_toks, raw_where, raw_lines = _tokens(raw_md)
     if ren_md is None:
-        return {"available": False, "words_raw": len(raw_words), "words_rendered": None,
+        return {"available": False, "words_raw": len(raw_toks), "words_rendered": None,
                 "words_js_only": None, "pct_js_only": None, "blocks": [], "removed": []}
-    blocks = []
-    js_words = 0
-    total = 0
-    for para in re.split(r"\n\s*\n", ren_md.strip()):
-        lines = []
-        for line in para.splitlines():
-            if not line.strip():
-                continue
-            w = words(line)
-            n = " " + " ".join(w) + " "
-            added = bool(w) and n not in raw_norm
-            total += len(w)
-            if added:
-                js_words += len(w)
-            lines.append({"text": line, "added": added, "words": len(w)})
-        if lines:
-            blocks.append({"lines": lines, "added": all(l["added"] or not l["words"] for l in lines) and any(l["added"] for l in lines)})
-    ren_norm = " " + " ".join(words(ren_md)) + " "
-    removed = []
-    for para in re.split(r"\n\s*\n", raw_md.strip()):
-        w = words(para)
-        if len(w) >= 3 and (" " + " ".join(w) + " ") not in ren_norm:
-            removed.append({"text": para[:1000], "words": len(w)})
+    ren_toks, ren_where, ren_lines = _tokens(ren_md)
+    raw_text = " " + " ".join(raw_toks) + " "
+    ren_text = " " + " ".join(ren_toks) + " "
+
+    added = [False] * len(ren_toks)
+    removed = [False] * len(raw_toks)
+    sm = difflib.SequenceMatcher(None, raw_toks, ren_toks, autojunk=False)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            continue
+        if j2 > j1 and not _occurs(ren_toks[j1:j2], raw_text):
+            for k in range(j1, j2):
+                added[k] = True
+        if i2 > i1 and not _occurs(raw_toks[i1:i2], ren_text):
+            for k in range(i1, i2):
+                removed[k] = True
+
+    # Per rendered line: how many of its words are new. A line is shown as added when most of it is.
+    line_new = Counter(ren_where[k] for k in range(len(ren_toks)) if added[k])
+    line_all = Counter(ren_where)
+    blocks, cur = [], []
+    for n, line in enumerate(ren_lines):
+        if not line.strip():
+            if cur:
+                blocks.append(cur)
+                cur = []
+            continue
+        total = line_all.get(n, 0)
+        new = line_new.get(n, 0)
+        cur.append({"text": line, "words": total, "new_words": new, "added": total > 0 and new * 2 > total})
+    if cur:
+        blocks.append(cur)
+    blocks = [{"lines": b, "added": any(l["added"] for l in b) and all(l["added"] or not l["words"] for l in b)}
+              for b in blocks]
+
+    # Raw lines that lost words, with only the lost words counted.
+    lost = Counter(raw_where[k] for k in range(len(raw_toks)) if removed[k])
+    raw_all = Counter(raw_where)
+    removed_lines = [{"text": raw_lines[n][:1000], "words": c, "line_words": raw_all[n]}
+                     for n, c in sorted(lost.items())]
+
+    js_words = sum(added)
+    total = len(ren_toks)
     return {
         "available": True,
-        "words_raw": len(raw_words),
+        "words_raw": len(raw_toks),
         "words_rendered": total,
         "words_js_only": js_words,
         "words_in_both": total - js_words,
         "pct_js_only": round(100 * js_words / total, 1) if total else 0.0,
         "blocks": blocks,
-        "removed": removed[:200],
-        "words_removed": sum(r["words"] for r in removed),
+        "removed": removed_lines[:300],
+        "words_removed": sum(removed),
     }
 
 
