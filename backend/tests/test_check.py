@@ -100,6 +100,24 @@ def test_diff_counts_whole_page():
     assert d["words_rendered"] == 6 and d["words_js_only"] == 2 and d["pct_js_only"] == pytest.approx(33.3)
 
 
+def test_one_changed_word_does_not_lose_a_whole_block():
+    # Regression: a long nav block where JS changes one word used to count every word of the block as
+    # "gone after rendering".
+    nav = " ".join(f"[Link {i}](/p{i})" for i in range(60))
+    raw = f"Skip to content\n{nav}\n\nMain text stays the same."
+    ren = f"{nav.replace('Link 30', 'Item 30')}\n\nMain text stays the same."
+    d = analysis.diff_markdown(raw, ren)
+    # Only "skip to content" is gone ("link" still appears elsewhere, so it counts as moved).
+    assert d["words_removed"] == 3
+    assert d["words_js_only"] == 1  # the new "item"
+    assert d["removed"][0]["text"] == "Skip to content"
+
+
+def test_moved_text_is_not_added_or_removed():
+    d = analysis.diff_markdown("Alpha beta gamma.\n\nDelta epsilon zeta.", "Delta epsilon zeta.\n\nAlpha beta gamma.")
+    assert d["words_js_only"] == 0 and d["words_removed"] == 0
+
+
 def test_index_signals():
     s = analysis.index_signals("index, follow", "googlebot: noindex, nosnippet", {})
     assert s["noindex"] and s["nosnippet"] and s["summary"] == "noindex, follow"

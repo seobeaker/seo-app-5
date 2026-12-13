@@ -17,11 +17,11 @@ export interface BotResult {
   verdict: "allowed" | "blocked" | "unknown"; label: string; group?: string[]; falls_back?: boolean;
   rule?: string | null; rule_line?: number | null; group_line?: number; reason?: string | null;
 }
-export interface DiffLine { text: string; added: boolean; words: number }
+export interface DiffLine { text: string; added: boolean; words: number; new_words?: number }
 export interface Diff {
   available: boolean; words_raw: number; words_rendered: number | null; words_js_only: number | null;
   words_in_both?: number; pct_js_only: number | null; blocks: { lines: DiffLine[]; added: boolean }[];
-  removed: { text: string; words: number }[]; words_removed?: number;
+  removed: { text: string; words: number; line_words?: number }[]; words_removed?: number;
 }
 export interface Markdown { full: string; fit: string }
 export interface CheckResult {

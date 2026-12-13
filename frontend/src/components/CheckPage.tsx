@@ -134,7 +134,7 @@ function Summary({ r }: { r: CheckResult }) {
               <div className="big" style={pct < 5 ? { color: "var(--good)" } : undefined}>{Math.round(pct)}%</div>
               <h2>of this page's text only appears after JavaScript runs</h2>
               <p>An AI crawler reading the raw HTML sees {rawWords.toLocaleString()} of {d.words_rendered!.toLocaleString()} words.
-                {(d.words_removed ?? 0) > 0 && ` ${d.words_removed!.toLocaleString()} words in the raw HTML are gone after rendering (often cookie banners or noscript text).`}</p>
+                {(d.words_removed ?? 0) > 0 && ` ${d.words_removed!.toLocaleString()} word${d.words_removed === 1 ? "" : "s"} in the raw HTML ${d.words_removed === 1 ? "is" : "are"} replaced or removed by JavaScript (see the Diff tab).`}</p>
               <div className="bar"><i style={{ width: `${100 - pct}%`, background: "var(--blue)" }} /><i style={{ width: `${pct}%`, background: "var(--violet)" }} /></div>
               <div className="legend">
                 <span style={{ ["--c" as string]: "var(--blue)" }}>In raw HTML · {rawWords.toLocaleString()} words</span>

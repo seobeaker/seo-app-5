@@ -77,8 +77,9 @@ Open http://localhost:5177.
      **Unknown** (not Allowed), with a warning in the summary and on the tab.
    - The render uses Crawl4AI with headless Chromium. Images, media, fonts, ads and common tracking
      scripts are skipped. It waits for DOM-ready plus 2.5 seconds, not for "network idle" (chat
-     widgets and analytics can keep the network busy forever), with a 30 second limit. Cookie and
-     consent banners are removed before the HTML is captured. A failed render is retried once, but not
+     widgets and analytics can keep the network busy forever), with a 30 second limit. Known cookie
+     and consent banners (CMPs such as OneTrust and Cookiebot) are removed before the HTML is captured.
+     Other overlays, sticky headers and menus are left alone, so their text isn't counted as lost. A failed render is retried once, but not
      after a timeout, so a slow page gives up after about 30 seconds.
 3. **Markdown** is made for both versions with Crawl4AI: full, and "fit" (boilerplate removed).
 4. **Analysis:** page facts, headings, schema and the text diff. Each step keeps its own error, so a
@@ -87,11 +88,15 @@ Open http://localhost:5177.
 
 ### The "% only after JavaScript" number
 
-Both versions are turned into full-page Markdown. A line of the rendered page counts as present in the
-raw HTML when its words appear, in the same order, anywhere in the raw page's text, so re-wrapped text
-isn't flagged as new. The percentage is words only after JavaScript divided by all words of the
-rendered page (nav and footer included). Text that is in the raw HTML but gone after rendering (often
-a cookie banner the app removed, or `<noscript>` text) is reported separately and not subtracted.
+Both versions are turned into full-page Markdown and split into words. The two word lists are lined up
+in order, word by word, so only the words that really differ are counted. A run of words that is new
+in the rendered page but appears elsewhere in the raw text was moved, not added. The percentage is
+words only after JavaScript divided by all words of the rendered page (nav and footer included).
+
+Words the other way round, in the raw HTML but not in the rendered page, are counted the same way and
+listed at the bottom of the Diff tab. They are real: the page's own JavaScript replaced or removed
+them (for example a "loading" message, a server-rendered price that the script re-renders, or a
+`<noscript>` notice).
 
 ### robots.txt rules
 

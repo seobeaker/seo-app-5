@@ -2,7 +2,7 @@
 
 Images, media, fonts, ads and common tracking scripts are skipped. The render waits for DOM-ready
 plus a short settle delay (not "network idle", which chat widgets and analytics can hold open), and
-cookie / consent banners are removed before the HTML is captured. A failed attempt is retried once.
+known cookie / consent banners are removed before the HTML is captured. A failed attempt is retried once.
 """
 from __future__ import annotations
 
@@ -80,8 +80,9 @@ async def render(url: str, user_agent: str, timeout_s: float, settle_s: float) -
         wait_until="domcontentloaded",
         delay_before_return_html=settle_s,
         page_timeout=int(timeout_s * 1000),
+        # Only known cookie / consent banners (CMPs). Crawl4AI's generic overlay removal also deletes
+        # sticky headers, menus and skip links, which made real page text look lost after rendering.
         remove_consent_popups=True,
-        remove_overlay_elements=True,
         markdown_generator=_markdown_generator(),
         verbose=False,
     )
