@@ -23,6 +23,22 @@ export interface Diff {
   words_in_both?: number; pct_js_only: number | null; blocks: { lines: DiffLine[]; added: boolean }[];
   removed: { text: string; words: number; line_words?: number }[]; words_removed?: number;
 }
+export interface ChunkWarning { kind: string; text: string }
+export interface Chunk {
+  n: number; path: string[]; path_is_nearest?: boolean; also: string[]; text: string; words: number; tokens: number | null;
+  overlap_chars?: number; warnings: ChunkWarning[];
+}
+export interface ChunkMethod {
+  ok: boolean; label: string; error: string | null; settings: Record<string, string | number | boolean | null>;
+  chunks: Chunk[];
+  summary: { count: number; warnings: Record<string, number>; chunks_with_warnings: number; avg_words: number; avg_tokens: number | null } | null;
+}
+export interface SplitItem { kind: "fact" | "answer"; text: string; answer?: string | null; split_in: string[]; of: number }
+export interface Chunks {
+  source: string; truncated: boolean; tokenizer: string | null; key_items: number;
+  methods: Record<"structure" | "tokens" | "semantic", ChunkMethod>;
+  split_everywhere: SplitItem[]; split_everywhere_total: number;
+}
 export interface Markdown { full: string; fit: string }
 export interface CheckResult {
   url: string; final_url: string; checked_at: string; elapsed: number;
@@ -35,6 +51,7 @@ export interface CheckResult {
     truncated: boolean; elapsed: number | null; attempts: number; error: string | null; timed_out: boolean; blocked: string | null };
   markdown: { raw: Markdown | null; rendered: Markdown | null };
   diff: Diff;
+  chunks?: Chunks | null;
   facts: { raw: HeadFacts | Record<string, never>; rendered: HeadFacts | null; headings: Heading[]; index: IndexSignals; x_robots_tag: string | null };
   schema: { items: SchemaItem[]; raw_blocks: JsonBlock[]; rendered_blocks: JsonBlock[]; errors: string[]; rendered_checked?: boolean };
   robots: {

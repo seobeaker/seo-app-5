@@ -61,6 +61,25 @@ CHALLENGE = """<!DOCTYPE html><html><head><title>Just a moment...</title></head>
 <div id="challenge-platform">Checking your browser before accessing the site.</div></body></html>"""
 
 
+
+def _guide() -> str:
+    nav = "".join(f'<li><a href="/c/{i}">Cover option {i}</a></li>' for i in range(1, 25))
+    intro = ("Ambulance cover pays for emergency trips to hospital when you need them most. "
+             "Without it, a single emergency trip can cost more than $1,200 in some states. ")
+    detail = " ".join(f"Point {i}: members can claim for emergency transport in any state, and the claim is paid directly to the ambulance service within 10 business days." for i in range(1, 12))
+    howto = " ".join(f"Step {i} of the claim is simple and you can do it online or in the app at any time." for i in range(1, 9))
+    return f"""<html><head><title>Ambulance cover guide</title></head><body>
+<header><nav><ul>{nav}</ul></nav></header>
+<main><h1>Ambulance cover guide</h1><p>{intro * 3}</p>
+<h2>How much does ambulance cover cost?</h2><p>Basic ambulance cover costs $9.50 a week for singles and $19.00 a week for families in 2026.</p>
+<h2>What is included</h2><p>{detail}</p><p>{detail}</p>
+<h3>Is air ambulance included?</h3><p>Yes, air ambulance trips are included when a doctor says it is medically necessary.</p>
+<h2>How to claim</h2><p>{howto}</p>
+<h2>Prices</h2><table><tr><th>Plan</th><th>Single</th><th>Family</th></tr><tr><td>Basic</td><td>$9.50</td><td>$19.00</td></tr><tr><td>Plus</td><td>$14.00</td><td>$28.00</td></tr></table>
+<p>The excess is $750 per hospital admission for adults, and there is no excess for children under 18 on a family policy.</p>
+</main><footer>{"".join(f'<a href="/f/{i}">Footer link {i}</a> ' for i in range(1, 20))}</footer></body></html>"""
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -87,6 +106,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, JS)
         if p == "/swap":
             return self._send(200, SWAP)
+        if p == "/guide":
+            return self._send(200, _guide())
         if p == "/blocked":
             return self._send(403, CHALLENGE, headers={"cf-mitigated": "challenge"})
         if p == "/slow":

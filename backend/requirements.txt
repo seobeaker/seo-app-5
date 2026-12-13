@@ -6,3 +6,5 @@ crawl4ai==0.9.6
 lxml==6.2.1
 extruct==0.18.0
 playwright==1.66.0
+tiktoken==0.14.0
+fastembed==0.9.1

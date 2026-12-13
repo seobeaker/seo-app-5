@@ -277,3 +277,67 @@ export function readable(line: string): string {
     .replace(/^\s*[-*+]\s+/, "• ")
     .replace(/\s+$/g, "");
 }
+
+// ---------------------------------------------------------------- chunks
+
+export interface ChunkLine { text: string; heading: number; ov: string; blank?: boolean }
+
+/** Tidies Markdown links that a chunk boundary cut in half, so the text reads cleanly. */
+function tidyEdges(md: string): string {
+  return md
+    .replace(/^[^\s[\]()]*[/.][^\s[\]()]*\)/, "") // starts inside a link's URL
+    .replace(/^([^[\]\n]*)\]\([^)\n]*\)/, "$1") // starts inside a link's text
+    .replace(/\]\([^)\n]*$/, "") // ends inside a link's URL
+    .replace(/\[([^\]\n]*)$/, "$1"); // ends inside a link's text
+}
+
+/** A chunk's Markdown as readable lines. `ov` is the part of the line repeated from the previous chunk (token overlap). */
+export function chunkLines(md: string, overlapChars = 0): ChunkLine[] {
+  const out: ChunkLine[] = [];
+  const MARK = "\u0001";
+  let src = md;
+  if (overlapChars > 0 && overlapChars < md.length) {
+    // Never split a link: a cut inside one moves to the link's end.
+    let cut = overlapChars;
+    for (const m of md.matchAll(/!?\[([^\]\n]*)\]\([^)\n]*\)/g)) {
+      const a = m.index ?? 0;
+      const textEnd = a + m[0].indexOf("](");
+      if (cut > textEnd && cut < a + m[0].length) cut = a + m[0].length;
+    }
+    src = md.slice(0, cut) + MARK + md.slice(cut);
+  } else if (overlapChars >= md.length && md) {
+    src = md + MARK;
+  }
+  src = tidyEdges(src);
+  let inOv = src.includes(MARK);
+  for (const raw of src.split("\n")) {
+    const plain = raw.replace(MARK, "");
+    if (!plain.trim() || /^\s*\|?\s*:?-{2,}/.test(plain)) {
+      if (raw.includes(MARK)) inOv = false;
+      if (!plain.trim() && out.length && !out[out.length - 1].blank) out.push({ text: "", heading: 0, ov: "", blank: true });
+      continue;
+    }
+    const m = /^(#{1,6})\s/.exec(plain);
+    const heading = m ? Math.min(m[1].length, 3) : 0;
+    if (raw.includes(MARK)) {
+      const r = readable(raw).split(MARK);
+      inOv = false;
+      out.push({ text: r[1] ?? "", heading, ov: r[0] });
+    } else if (inOv) {
+      out.push({ text: "", heading, ov: readable(raw) });
+    } else {
+      out.push({ text: readable(raw), heading, ov: "" });
+    }
+  }
+  while (out.length && out[out.length - 1].blank) out.pop();
+  return out;
+}
+
+export const WARN_LABELS: Record<string, string> = {
+  too_long: "Too long",
+  too_short: "Too short",
+  mostly_links: "Mostly links",
+  no_heading: "No heading context",
+  question_split: "Question cut from its answer",
+  fact_split: "Fact cut in two",
+};

@@ -35,7 +35,9 @@ browser, and shows the difference. No API keys, nothing saved.
 - **AI-bot access:** robots.txt checked for GPTBot, ClaudeBot, PerplexityBot and Google-Extended, with
   the deciding rule, sitemaps, Googlebot's result and page-level signals (noindex, nosnippet,
   data-nosnippet).
-- **Chunks** is greyed out: it arrives in v2.
+- **Chunks:** what the bot gets (the raw HTML as Markdown) cut into pieces three common ways, the way a
+  retrieval (RAG) system might, with warnings and a check of which facts and answers get split.
+  It is an example: real AI systems chunk differently. See [Chunks](#chunks) below.
 
 Tech: Python FastAPI + [Crawl4AI](https://github.com/unclecode/crawl4ai) (Playwright Chromium) + lxml +
 extruct for the backend, React + TypeScript + Vite for the frontend, Caddy in Docker. The same layout
@@ -126,6 +128,27 @@ The bot list lives in `backend/app/bots.json`, not in the web app. OAI-SearchBot
 CCBot and Applebot-Extended are already there, switched off. Set `"enabled": true` on any of them (or
 add a new entry) and restart the backend (`docker compose up -d --build`). A Settings page for this
 is planned for a later version.
+
+## Chunks
+
+The Chunks tab splits the bot's Markdown (from the raw HTML, the same text as "What the bot reads")
+three ways. Defaults are fixed for now:
+
+| View | How it cuts |
+| --- | --- |
+| By headings | A new chunk at every H1 to H3. Sections over 300 words split at paragraph breaks; pieces under 40 words join a neighbour; tables and lists stay whole up to 600 words. |
+| By tokens | Every 256 tokens with 26 tokens (about 10%) of overlap, ignoring headings and sentences. Tokens are counted with tiktoken's `o200k_base` (the GPT-4o tokenizer); its vocabulary ships with Crawl4AI's dependencies, so nothing is downloaded. |
+| By meaning | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) runs on your machine (ONNX through `fastembed`, no API key). Each sentence is compared with the next; the chunk is cut at the sharpest 10% of drops in similarity, keeping chunks between 40 and 300 words. Sentences are kept under 150 words because the model reads at most 256 word pieces. |
+
+Each chunk shows its heading path, text, words and tokens, and any warnings: too long (over 512
+tokens), too short (under 40 words), mostly links, no heading inside, a question heading whose answer
+starts in the next chunk, and a fact (a sentence with a number, price, percentage or date) cut in two.
+"Split in more than one way" lists the facts and question answers that 2 or 3 of the views cut.
+
+**The model.** Docker downloads it (about 90 MB) while building the image, so the image grows by about
+170 MB in all (model plus ONNX Runtime), against about 1 GB for PyTorch. Without Docker it downloads
+once, on first start, to `~/.cache/ai-bot-view-models` (set `FASTEMBED_CACHE_PATH` to change it). If it
+can't be downloaded, "By meaning" shows why and the other two views still work.
 
 ## Settings
 

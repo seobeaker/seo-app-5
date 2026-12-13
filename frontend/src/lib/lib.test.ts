@@ -135,3 +135,26 @@ describe("what the bot reads", () => {
     expect(botMisses(noRender)).toEqual([]);
   });
 });
+
+import { chunkLines } from "./lib";
+
+describe("chunkLines", () => {
+  it("makes readable lines with headings", () => {
+    const l = chunkLines("## [Prices](/p)\n\nBasic is **$9**.\n  * [One](/1)");
+    expect(l.map((x) => x.text)).toEqual(["Prices", "", "Basic is $9.", "• One"]);
+    expect(l[0].heading).toBe(2);
+  });
+  it("marks the overlap repeated from the previous chunk", () => {
+    const l = chunkLines("tail of last\nnew text here", 8);
+    expect(l[0].ov + l[0].text).toBe("tail of last");
+    expect(l[0].ov).toBe("tail of ");
+    expect(l[1].ov).toBe("");
+  });
+  it("tidies links cut at the chunk edges and keeps the overlap mark", () => {
+    const md = "/c/13)\n  * [Cover option 15](http://x/c/15)\n  * [Cover 16](http://x/c/16)\n[Half";
+    const l = chunkLines(md, 15);
+    expect(l.map((x) => x.ov + x.text)).toEqual(["• Cover option 15", "• Cover 16", "Half"]);
+    expect(l[0].ov).toBe("• Cov");
+    expect(chunkLines("a [link text](http://x/y) b", 15)[0].ov.trim()).toBe("a link text");
+  });
+});

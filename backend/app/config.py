@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     render_settle_s: float = 2.5
     # Largest HTML kept in the response, per version (bigger pages are cut, and flagged).
     max_html_bytes: int = 3_000_000
+    # The "By meaning" chunk view runs a small local model (all-MiniLM-L6-v2). False switches it off.
+    semantic_chunks: bool = True
     bots_file: str = str(BOTS_FILE)
     cors_origins: str = "http://localhost:5177"
 

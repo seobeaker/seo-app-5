@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { addedLines, botSummary, copy, download, highlight, host, htmlLines, kb, splitBoilerplate, topSchema } from "../lib/lib";
 import type { BotResult, CheckResult, HeadFacts } from "../types";
+import ChunksPane from "./Chunks";
 import { Info, Plus, Warn } from "./Icons";
 
 const MAX_LINES = 3000;
@@ -329,6 +330,7 @@ export default function Results({ r, tab, setTab }: { r: CheckResult; tab: strin
     { k: "facts", label: "Page facts" },
     { k: "schema", label: "Schema", n: String(top.length) },
     { k: "bots", label: "AI-bot access", n: sum.unknown ? "?" : `${sum.allowed}/${sum.total}` },
+    { k: "chunks", label: "Chunks", n: r.chunks?.methods.structure.summary ? String(r.chunks.methods.structure.summary.count) : undefined },
   ];
   return (
     <>
@@ -338,7 +340,6 @@ export default function Results({ r, tab, setTab }: { r: CheckResult; tab: strin
             {t.label}{t.k === "bots" && sum.unknown && <Warn style={{ width: 15, height: 15, color: "var(--warn)" }} />}{t.n && <span className="n">{t.n}</span>}
           </button>
         ))}
-        <button className="soon" disabled title="Coming in v2: Markdown split by headings with token counts per chunk">Chunks</button>
       </div>
       <div className="pane on">
         {tab === "raw" && <RawPane r={r} />}
@@ -348,6 +349,7 @@ export default function Results({ r, tab, setTab }: { r: CheckResult; tab: strin
         {tab === "facts" && <FactsPane r={r} />}
         {tab === "schema" && <SchemaPane r={r} />}
         {tab === "bots" && <BotsPane r={r} />}
+        {tab === "chunks" && <ChunksPane r={r} />}
       </div>
     </>
   );
