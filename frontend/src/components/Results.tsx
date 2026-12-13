@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { addedLines, botSummary, copy, download, highlight, host, htmlLines, kb, topSchema } from "../lib/lib";
+import { addedLines, botSummary, copy, download, highlight, host, htmlLines, kb, splitBoilerplate, topSchema } from "../lib/lib";
 import type { BotResult, CheckResult, HeadFacts } from "../types";
 import { Info, Plus, Warn } from "./Icons";
 
@@ -60,42 +60,48 @@ function RenderedPane({ r }: { r: CheckResult }) {
   );
 }
 
-const normLine = (s: string) => s.toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const words = (s: string) => (normLine(s).match(/\S+/g) ?? []).length;
-
 function MarkdownPane({ r }: { r: CheckResult }) {
-  const [mode, setMode] = useState<"fit" | "full">("fit");
+  const [hide, setHide] = useState(false);
   const [src, setSrc] = useState<"rendered" | "raw">(r.markdown.rendered ? "rendered" : "raw");
   const md = r.markdown[src];
-  const blocks = useMemo(() => {
-    if (!md) return [];
-    const text = mode === "fit" ? md.fit : md.full;
-    const fit = new Set(md.fit.split("\n").map(normLine).filter(Boolean));
-    return text.split(/\n\s*\n/).filter((b) => b.trim()).map((b) => ({
-      lines: b.split("\n").filter((l) => l.trim()),
-      boil: mode === "full" && b.split("\n").every((l) => !normLine(l) || !fit.has(normLine(l))),
-    }));
-  }, [md, mode]);
+  const segs = useMemo(() => (md ? splitBoilerplate(md.full, md.fit) : []), [md]);
   if (!md) return <Missing what={`Markdown from ${src === "raw" ? "raw" : "rendered"} HTML`} why={src === "rendered" ? r.rendered.error : r.raw.error} />;
-  const text = mode === "fit" ? md.fit : md.full;
+  const total = segs.reduce((n, x) => n + x.words, 0);
+  const boil = segs.filter((x) => x.kind === "boiler").reduce((n, x) => n + x.words, 0);
+  const pct = total ? Math.round((100 * boil) / total) : 0;
+  const text = hide ? md.fit : md.full;
   return (
     <>
       <div className="ptool">
-        <div className="seg"><button className={mode === "fit" ? "on" : ""} onClick={() => setMode("fit")}>Main content</button><button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")}>Full page</button></div>
         <div className="seg"><button className={src === "rendered" ? "on" : ""} disabled={!r.markdown.rendered} onClick={() => setSrc("rendered")}>From rendered</button><button className={src === "raw" ? "on" : ""} onClick={() => setSrc("raw")}>From raw</button></div>
-        <span>{words(text).toLocaleString()} words · {mode === "fit" ? "boilerplate removed" : "everything on the page"}</span>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} style={{ accentColor: "var(--blue)" }} /> Hide boilerplate</label>
+        <span>{total.toLocaleString()} words · {boil.toLocaleString()} boilerplate ({pct}%)</span>
         <span className="r"><button className="ghost" onClick={() => copy(text)}>Copy</button>
-          <button className="ghost" onClick={() => download(`${host(r.final_url)}-${src}-${mode === "fit" ? "main" : "full"}.md`, text)}>Download .md</button></span>
+          <button className="ghost" onClick={() => download(`${host(r.final_url)}-${src}-${hide ? "main" : "full"}.md`, text)}>Download .md</button></span>
+      </div>
+      <div className="legend" style={{ margin: "0 2px 10px" }}>
+        <span style={{ ["--c" as string]: "var(--fg-2)" }}>Main content · {(total - boil).toLocaleString()} words</span>
+        <span style={{ ["--c" as string]: "var(--warn)" }}>Boilerplate · {boil.toLocaleString()} words</span>
       </div>
       <div className="md">
-        {blocks.length === 0 && <div className="b boil">No text found.</div>}
-        {blocks.map((b, i) => (
-          <div key={i}>{i > 0 && <div className="gap" />}
-            {b.lines.map((l, j) => <div key={j} className={`b${/^#{1,6}\s/.test(l) ? " h" : ""}${b.boil ? " boil" : ""}`}>{l}</div>)}
-          </div>
-        ))}
+        {segs.length === 0 && <div className="b boil">No text found.</div>}
+        {hide
+          ? md.fit.split(/\n\s*\n/).filter((b) => b.trim()).map((b, i) => (
+            <div key={i}>{i > 0 && <div className="gap" />}{b.split("\n").filter((l) => l.trim()).map((l, j) => <div key={j} className={`b${/^#{1,6}\s/.test(l) ? " h" : ""}`}>{l}</div>)}</div>
+          ))
+          : segs.map((sg, i) => (
+            <Fragment key={i}>{i > 0 && <div className="gap" />}<div className={sg.kind === "boiler" ? "bp" : undefined}>
+              {sg.label && <div className="bp-l">{sg.label} · {sg.words.toLocaleString()} word{sg.words === 1 ? "" : "s"}</div>}
+              {sg.lines.map((l, j) => l.trim()
+                ? <div key={j} className={`b${/^#{1,6}\s/.test(l) ? " h" : ""}`}>{l}</div>
+                : <div key={j} className="gap" />)}
+            </div></Fragment>
+          ))}
       </div>
-      <p className="hint">“Main content” uses Crawl4AI's boilerplate filter (fit Markdown). Greyed blocks in Full page are the parts the filter drops.</p>
+      <p className="hint">
+        {hide ? "Showing Crawl4AI's filtered Markdown (main content only), the part a RAG retriever is most likely to keep."
+          : "The whole page converted to Markdown, as an AI crawler would store it. Highlighted blocks are boilerplate: the parts Crawl4AI's content filter drops. Labels are a best guess from where the block sits and how many links it has."}
+      </p>
     </>
   );
 }

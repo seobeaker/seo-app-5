@@ -29,3 +29,40 @@ describe("lib", () => {
     expect(listNames(["A", "B", "C"])).toBe("A, B and C");
   });
 });
+
+import { splitBoilerplate } from "./lib";
+
+describe("splitBoilerplate", () => {
+  const full = [
+    "[Home](/) [About](/about) [Contact](/contact)",
+    "",
+    "# Kids dentist",
+    "",
+    "Gentle check-ups for children.",
+    "",
+    "We use cookies to improve your visit. [Accept](#)",
+    "",
+    "[Privacy](/p) [Terms](/t)",
+  ].join("\n");
+  const fit = "# Kids dentist\n\nGentle check-ups for children.";
+  it("labels header, cookie notice and footer around the main content", () => {
+    const segs = splitBoilerplate(full, fit);
+    expect(segs.map((s) => [s.kind, s.label ?? ""])).toEqual([
+      ["boiler", "Header and navigation"],
+      ["main", ""],
+      ["boiler", "Cookie notice"],
+      ["boiler", "Footer links"],
+    ]);
+    expect(segs[1].words).toBe(7); // "check-ups" counts as two words
+  });
+  it("treats everything as main when fit equals full", () => {
+    const segs = splitBoilerplate(fit, fit);
+    expect(segs).toHaveLength(1);
+    expect(segs[0].kind).toBe("main");
+  });
+});
+
+import { mdWords } from "./lib";
+it("counts adjacent links as separate words", () => {
+  expect(mdWords("[Learn](/l)[About](https://x.com/a) Start typing")).toEqual(["learn", "about", "start", "typing"]);
+});

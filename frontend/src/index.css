@@ -149,3 +149,6 @@ details.json pre.code{border:0;border-radius:0;border-top:1px solid var(--line)}
 @media (max-width:1000px){.summary{grid-template-columns:minmax(0,1fr)}.split,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.rail{width:56px}.main{margin-left:56px}.top{padding:0 16px}.hide-sm{display:none}.hero,.summary{padding:20px}.runrow{flex-direction:column}.tiles{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pane{padding:16px}.kv{grid-template-columns:minmax(0,1fr)}.metaline .r{margin-left:0}}
 pre.code .ln.hit{background:var(--blue-soft)}
+.md .bp{background:var(--warn-soft);border-left:3px solid var(--warn);padding-bottom:4px}
+.md .bp .b{color:var(--fg-2);border-left:0}
+.md .bp-l{font:600 11px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--warn);padding:6px 18px 0}
