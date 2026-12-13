@@ -1,0 +1,13 @@
+{
+  "_comment": "AI bots checked against robots.txt. Set enabled to true to include a bot. A Settings page will edit this list in a later version.",
+  "bots": [
+    {"name": "GPTBot", "token": "GPTBot", "operator": "OpenAI", "purpose": "Training data", "enabled": true},
+    {"name": "ClaudeBot", "token": "ClaudeBot", "operator": "Anthropic", "purpose": "Training data", "enabled": true},
+    {"name": "PerplexityBot", "token": "PerplexityBot", "operator": "Perplexity", "purpose": "Search index for answers", "enabled": true},
+    {"name": "Google-Extended", "token": "Google-Extended", "operator": "Google", "purpose": "Gemini training and grounding", "note": "Not a crawler: Googlebot fetches the page and honours this token. A block here is an opt-out.", "blocked_label": "Opted out", "enabled": true},
+    {"name": "OAI-SearchBot", "token": "OAI-SearchBot", "operator": "OpenAI", "purpose": "ChatGPT search results", "enabled": false},
+    {"name": "Claude-SearchBot", "token": "Claude-SearchBot", "operator": "Anthropic", "purpose": "Claude search results", "enabled": false},
+    {"name": "CCBot", "token": "CCBot", "operator": "Common Crawl", "purpose": "Open web dataset used to train many models", "enabled": false},
+    {"name": "Applebot-Extended", "token": "Applebot-Extended", "operator": "Apple", "purpose": "Apple Intelligence training", "note": "Not a crawler: Applebot fetches the page and honours this token.", "blocked_label": "Opted out", "enabled": false}
+  ]
+}

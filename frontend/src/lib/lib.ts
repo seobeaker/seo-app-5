@@ -1,0 +1,98 @@
+import type { BotResult, CheckResult, SchemaItem } from "../types";
+
+export const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]!);
+
+/** Light HTML syntax colouring for one already-escaped-free line. Returns HTML. */
+export const highlight = (s: string) =>
+  esc(s).replace(
+    /(&lt;!--.*?--&gt;)|(&quot;.*?&quot;)|(&lt;\/?)([a-zA-Z][\w-]*)|( )([a-zA-Z_:][\w:.-]*)(?==)/g,
+    (_m, c, q, lt, tg, sp, at) =>
+      c ? `<span class="t-com">${c}</span>` : q ? `<span class="t-str">${q}</span>`
+        : lt ? `${lt}<span class="t-tag">${tg}</span>` : `${sp}<span class="t-attr">${at}</span>`,
+  );
+
+export function validUrl(v: string): boolean {
+  try {
+    const u = new URL(v.trim());
+    return /^https?:$/.test(u.protocol) && (u.hostname.includes(".") || u.hostname === "localhost");
+  } catch {
+    return false;
+  }
+}
+
+export const kb = (n: number | null | undefined) =>
+  n == null ? "–" : n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+
+export const num = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString());
+export const secs = (n: number | null | undefined) => (n == null ? "–" : `${n.toFixed(1)} s`);
+
+/**
+ * Splits HTML into display lines. Minified HTML is broken before each tag that opens a block so the
+ * viewer stays readable. With fold=true, the bodies of <script> and <style> are replaced by a note.
+ */
+export function htmlLines(html: string, fold: boolean): { lines: string[]; folded: number } {
+  let folded = 0;
+  let h = html;
+  if (fold) {
+    h = h.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2>)/gi, (m, open, tag, body, close) => {
+      if (!body.trim() || /ld\+json/i.test(open)) return m;
+      folded++;
+      return `${open}…${Math.max(1, Math.round(body.length / 1024))} KB ${tag.toLowerCase()} folded…${close}`;
+    });
+  }
+  const lines = h.split(/\r?\n/);
+  const out: string[] = [];
+  for (const l of lines) {
+    if (l.length <= 400) { out.push(l); continue; }
+    // Break long (minified) lines before block-level tags.
+    const parts = l.split(/(?=<(?:\/?(?:head|body|header|footer|main|section|article|nav|div|p|ul|ol|li|h[1-6]|table|tr|script|style|link|meta|title|noscript|form|aside)\b))/i);
+    out.push(...parts);
+  }
+  return { lines: out.filter((l) => l.trim() !== ""), folded };
+}
+
+/** Lines of `ren` whose trimmed text does not appear in `raw`. */
+export function addedLines(rawLines: string[], renLines: string[]): boolean[] {
+  const pool = new Set(rawLines.map((l) => l.trim()));
+  return renLines.map((l) => !pool.has(l.trim()));
+}
+
+export interface Tile { k: string; v: string; tag?: { text: string; cls: string }; s: string }
+
+export function botSummary(r: CheckResult): { allowed: number; total: number; unknown: boolean; blocked: BotResult[] } {
+  const bots = r.robots.bots;
+  return {
+    allowed: bots.filter((b) => b.verdict === "allowed").length,
+    total: bots.length,
+    unknown: bots.some((b) => b.verdict === "unknown"),
+    blocked: bots.filter((b) => b.verdict === "blocked"),
+  };
+}
+
+export const topSchema = (items: SchemaItem[]) => items.filter((i) => i.depth === 0);
+
+export function listNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function host(u: string): string {
+  try { return new URL(u).host; } catch { return u; }
+}
+
+export function pathOf(u: string): string {
+  try { const x = new URL(u); return x.host.replace(/^www\./, "") + (x.pathname === "/" ? "" : x.pathname); } catch { return u; }
+}
+
+export function copy(text: string) {
+  void navigator.clipboard?.writeText(text);
+}
+
+export function download(name: string, text: string, type = "text/markdown") {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

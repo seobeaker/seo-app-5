@@ -1,0 +1,16 @@
+# Local: docker compose up -d --build  ->  http://localhost:8084
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false   # optional: only needed to change the defaults in .env.example
+    shm_size: "1gb"       # Chromium needs more shared memory than Docker's 64 MB default
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:8084:80"
+    restart: unless-stopped
