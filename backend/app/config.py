@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     # The "By meaning" chunk view runs a small local model (all-MiniLM-L6-v2). False switches it off.
     semantic_chunks: bool = True
     bots_file: str = str(BOTS_FILE)
+    # Past checks are saved here (SQLite). Docker maps ./data in the project folder to /data.
+    database_path: str = str(ROOT / "data" / "app.db")
     cors_origins: str = "http://localhost:5177"
 
 

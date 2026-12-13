@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { botSummary, listNames, pathOf, secs, topSchema, validUrl } from "../lib/lib";
+import { botSummary, listNames, pathOf, secs, topSchema, validUrl, verdict } from "../lib/lib";
 import type { CheckResult, Health } from "../types";
-import { Ban, Check, Clock, Play, Warn } from "./Icons";
+import { Ban, Check, Clock, History, Play, Warn } from "./Icons";
 import { BotReadsCard, VerdictCard } from "./Overview";
 import Results from "./Results";
 
@@ -203,7 +203,10 @@ function removedSamples(d: CheckResult["diff"]): string[] {
 
 const kbs = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
 
-export default function CheckPage({ health }: { health: Health | null }) {
+const fmtWhen = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+export default function CheckPage({ health, openId }: { health: Health | null; openId: number | null }) {
   const [url, setUrl] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
@@ -211,7 +214,10 @@ export default function CheckPage({ health }: { health: Health | null }) {
   const [res, setRes] = useState<CheckResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState("raw");
+  const [saved, setSaved] = useState<string | null>(null); // set when the result on screen was reopened from history
+  const [opening, setOpening] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const shownId = useRef<number | null>(null);
   const resRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -221,17 +227,63 @@ export default function CheckPage({ health }: { health: Health | null }) {
     return () => clearInterval(id);
   }, [running]);
 
+  // Reopen a past check (#check/<id>) exactly as it was, without fetching the page again.
+  useEffect(() => {
+    if (openId == null) {
+      if (shownId.current != null) { shownId.current = null; setRes(null); setSaved(null); setErr(null); }
+      return;
+    }
+    if (shownId.current === openId) return;
+    shownId.current = openId;
+    abort.current?.abort();
+    setRunning(null); setErr(null); setOpening(true);
+    api.historyEntry(openId).then((e) => {
+      if (shownId.current !== openId) return;
+      setRes({ ...e.result, history_id: e.id });
+      setUrl(e.url);
+      setSaved(e.created_at);
+      setTab(e.result.state === "blocked" ? "bots" : "raw");
+    }).catch((e) => {
+      if (shownId.current !== openId) return;
+      setRes(null); setSaved(null);
+      setErr((e as Error).message || "That past check couldn't be opened.");
+    }).finally(() => setOpening(false));
+  }, [openId]);
+
+  // "Re-run" on the Past checks page lands here.
+  useEffect(() => {
+    const go = () => {
+      const u = sessionStorage.getItem("aibv-rerun");
+      if (!u) return;
+      sessionStorage.removeItem("aibv-rerun");
+      setUrl(u);
+      void run(u);
+    };
+    go();
+    window.addEventListener("aibv-rerun", go);
+    return () => window.removeEventListener("aibv-rerun", go);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = async (target = url) => {
     const u = target.trim();
     if (!validUrl(u)) { setInvalid(true); return; }
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
-    setInvalid(false); setErr(null); setRes(null); setT(0); setRunning(u);
+    setInvalid(false); setErr(null); setRes(null); setSaved(null); setT(0); setRunning(u);
     try {
       const r = await api.check(u, ac.signal);
+      if (abort.current !== ac) return;
       setRes(r);
       setTab(r.state === "blocked" ? "bots" : "raw");
+      if (r.history_id != null) {
+        // Keep the traffic light with the saved entry so the Past checks list can show it.
+        const v = verdict(r);
+        void api.patchHistory(r.history_id, { light: v.light, title: v.title }).catch(() => {});
+        shownId.current = r.history_id;
+        window.history.replaceState(null, "", `#check/${r.history_id}`);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
     } catch (e) {
       if ((e as Error).name !== "AbortError") setErr((e as Error).message || "The check failed");
     } finally {
@@ -272,8 +324,17 @@ export default function CheckPage({ health }: { health: Health | null }) {
         </div></section>
       )}
 
+      {opening && !running && <section className="card state"><p className="hint" style={{ margin: 0 }}>Opening the saved check…</p></section>}
+
       {res && !running && (
         <>
+          {saved && (
+            <div className="notice saved"><History sm /><div>
+              <b>Saved check from {fmtWhen(saved)}.</b> This is the result exactly as it was; nothing was fetched again.
+              <div className="acts"><button className="ghost" onClick={() => void run(res.url)}>Re-run now</button><a className="ghost" href="#history">All past checks</a></div>
+            </div></div>
+          )}
+          {res.history_error && <div className="notice w"><Warn style={{ color: "var(--warn)", flex: "none" }} /><div>{res.history_error}</div></div>}
           {res.state !== "ok" && <Problem r={res} onTab={openTab} onRetry={() => void run(res.url)} />}
           <VerdictCard r={res} />
           <BotReadsCard r={res} />
@@ -285,8 +346,7 @@ export default function CheckPage({ health }: { health: Health | null }) {
       )}
 
       <div className="foot">
-        <span>Nothing is saved. Each run fetches the page fresh from this computer.</span>
-        <span>Chunk view (Markdown split by headings with token counts) arrives in v2.</span>
+        <span>Each run fetches the page fresh from this computer. Every check is saved on this computer: see <a href="#history">Past checks</a>.</span>
       </div>
     </div>
   );

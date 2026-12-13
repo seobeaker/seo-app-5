@@ -52,6 +52,8 @@ export interface CheckResult {
   markdown: { raw: Markdown | null; rendered: Markdown | null };
   diff: Diff;
   chunks?: Chunks | null;
+  history_id?: number | null;
+  history_error?: string;
   facts: { raw: HeadFacts | Record<string, never>; rendered: HeadFacts | null; headings: Heading[]; index: IndexSignals; x_robots_tag: string | null };
   schema: { items: SchemaItem[]; raw_blocks: JsonBlock[]; rendered_blocks: JsonBlock[]; errors: string[]; rendered_checked?: boolean };
   robots: {
@@ -60,3 +62,12 @@ export interface CheckResult {
   };
 }
 export interface Health { ok: boolean; crawl4ai: string | null; playwright: string | null; render_timeout_s: number; settle_s: number }
+
+export interface HistoryRow {
+  id: number; url: string; final_url: string | null; label: string; pinned: boolean; created_at: string; opened_at: string;
+  state: CheckResult["state"] | null; elapsed: number | null; pct_js_only: number | null; words_raw: number | null;
+  words_rendered: number | null; bots_blocked: number | null; bots_total: number | null;
+  light: "good" | "check" | "problem" | null; title: string | null; size_bytes: number;
+}
+export interface HistoryList { checks: HistoryRow[]; stored_bytes: number; file_bytes: number; path: string }
+export interface HistoryEntry extends HistoryRow { result: CheckResult }
